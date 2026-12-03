@@ -1,4 +1,4 @@
-name: Test and release
+name: Test, release and deploy
 
 on:
   pull_request:
@@ -22,6 +22,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Check deployment client
+        run: |
+          bash -n scripts/deploy-release.sh scripts/deploy-release.test.sh
+          bash scripts/deploy-release.test.sh
 
       - name: Pull and verify the matching CI image
         id: ci-image
@@ -89,6 +94,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+    outputs:
+      version: ${{ steps.build.outputs.version }}
     concurrency:
       group: release-${{ github.sha }}
       cancel-in-progress: false
@@ -142,3 +149,30 @@ jobs:
 
           gh release upload "$VERSION" "dist/$BINARY" "dist/$BINARY.sha256" --clobber
           gh release edit "$VERSION" --draft=false --latest=false
+
+  deploy:
+    name: Deploy published release
+    needs: release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    concurrency:
+      group: catsofasia-production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Check out released commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Deploy the exact published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: bash scripts/deploy-release.sh
