@@ -218,8 +218,8 @@ main {
   gap: 0.5rem;
   padding: 0.75rem;
   background: #050505;
-  color: #ff5f5f;
-  border: 1px solid #ff5f5f;
+  color: #ffd54f;
+  border: 1px solid #ffd54f;
   animation: toast-appear 160ms ease-out;
 }
 
