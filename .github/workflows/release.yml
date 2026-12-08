@@ -90,7 +90,9 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: release-${{ github.sha }}
+      # Serialize publication; delayed older builds must not replace a waiting run.
+      group: release-main
+      queue: max
       cancel-in-progress: false
     steps:
       - name: Check out tested commit
@@ -125,6 +127,12 @@ jobs:
           set -euo pipefail
           BINARY="${VERSION}-linux-amd64"
 
+          MAIN_COMMIT=$(gh api "repos/$GH_REPO/branches/main" --jq '.commit.sha')
+          if [[ "$MAIN_COMMIT" != "$GITHUB_SHA" ]]; then
+            echo "Commit is no longer main; skipping release publication."
+            exit 0
+          fi
+
           if RELEASE_INFO=$(gh release view "$VERSION" --json isDraft,targetCommitish --jq '[.isDraft, .targetCommitish] | @tsv'); then
             read -r IS_DRAFT TARGET_COMMIT <<< "$RELEASE_INFO"
             if [[ "$TARGET_COMMIT" != "$GITHUB_SHA" ]]; then
@@ -133,6 +141,7 @@ jobs:
             fi
             if [[ "$IS_DRAFT" == 'false' ]]; then
               echo "Release already published; leaving its files unchanged."
+              gh release edit "$VERSION" --latest=true
               exit 0
             fi
           else
@@ -141,4 +150,4 @@ jobs:
           fi
 
           gh release upload "$VERSION" "dist/$BINARY" "dist/$BINARY.sha256" --clobber
-          gh release edit "$VERSION" --draft=false --latest=false
+          gh release edit "$VERSION" --draft=false --latest=true
