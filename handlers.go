@@ -147,6 +147,10 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (app *application) version(w http.ResponseWriter, r *http.Request) {
+	http.ServeFileFS(w, r, staticFiles, "static/version.txt")
+}
+
 func (app *application) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", app.home)
@@ -164,6 +168,7 @@ func (app *application) routes() http.Handler {
 	// Public embedded assets need no session lookup. A session-store failure
 	// must not turn JavaScript/CSS requests into plain-text error responses.
 	root := http.NewServeMux()
+	root.HandleFunc("/version", app.version)
 	root.Handle("/static/", http.FileServerFS(staticFiles))
 	root.Handle("/", app.sessionManager.LoadAndSave(app.protectCSRF(mux)))
 	return root

@@ -113,7 +113,7 @@ jobs:
         run: |
           set -euo pipefail
           nix run "$(cat devenv/cli-ref)" -- --no-tui tasks run app:release --show-output
-          echo "version=coa-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+          echo "version=coa-$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Publish completed release
         env:
